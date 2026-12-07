@@ -3716,6 +3716,7 @@ impl PaneRuntime {
     }
 
     pub fn try_send_focus_event(&self, event: crate::ghostty::FocusEvent) -> bool {
+        return false; // Suppress focus-triggered app redraws that can move scrolled-up panes.
         if !self.focus_reporting_enabled() {
             return false;
         }
@@ -5401,7 +5402,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn focus_events_are_forwarded_when_enabled() {
+    async fn focus_events_are_suppressed_when_enabled() {
         let (tx, mut rx) = mpsc::channel(4);
         let (resize_tx, _resize_rx) = watch::channel((80, 24, 0, 0));
         let mut terminal = crate::ghostty::Terminal::new(80, 24, 0).unwrap();
@@ -5439,8 +5440,9 @@ mod tests {
             detect_handle: Some(tokio::spawn(async {}).abort_handle()),
         };
 
-        assert!(runtime.try_send_focus_event(crate::ghostty::FocusEvent::Gained));
-        assert_eq!(rx.recv().await.unwrap(), Bytes::from_static(b"\x1b[I"));
+        assert!(!runtime.try_send_focus_event(crate::ghostty::FocusEvent::Gained));
+        assert!(!runtime.try_send_focus_event(crate::ghostty::FocusEvent::Lost));
+        assert!(rx.try_recv().is_err());
     }
 
     #[tokio::test]
